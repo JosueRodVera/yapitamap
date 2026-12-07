@@ -1,0 +1,131 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
+
+import '../../models/restaurant.dart';
+import '../../viewmodels/restaurant_view_model.dart';
+
+class RestaurantListView extends StatelessWidget {
+  const RestaurantListView({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final restaurants = context.watch<RestaurantViewModel>();
+    if (restaurants.loading) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (restaurants.error != null) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.cloud_off, size: 48),
+              const SizedBox(height: 12),
+              Text(restaurants.error!, textAlign: TextAlign.center),
+            ],
+          ),
+        ),
+      );
+    }
+    if (restaurants.restaurants.isEmpty) {
+      return const Center(
+        child: Padding(
+          padding: EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.restaurant_menu, size: 56),
+              SizedBox(height: 12),
+              Text('Aún no hay establecimientos'),
+              Text(
+                'Usa el botón Registrar para agregar el primero.',
+                textAlign: TextAlign.center,
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+    return RefreshIndicator(
+      onRefresh: () async {},
+      child: ListView.builder(
+        padding: const EdgeInsets.only(top: 8, bottom: 96),
+        itemCount: restaurants.restaurants.length,
+        itemBuilder: (context, index) =>
+            _RestaurantCard(restaurants.restaurants[index]),
+      ),
+    );
+  }
+}
+
+class _RestaurantCard extends StatelessWidget {
+  const _RestaurantCard(this.restaurant);
+
+  final Restaurant restaurant;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => context.push('/restaurant/${restaurant.id}'),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(
+              width: 112,
+              height: 112,
+              child: restaurant.imageUrl.isNotEmpty
+                  ? Image.network(
+                      restaurant.imageUrl,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, error, stackTrace) =>
+                          const ColoredBox(color: Color(0xFFF1ECE7)),
+                    )
+                  : Container(
+                      color: const Color(0xFFF1ECE7),
+                      child: const Icon(
+                        Icons.restaurant,
+                        size: 42,
+                        color: Color(0xFF9A6A54),
+                      ),
+                    ),
+            ),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      restaurant.name,
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    const SizedBox(height: 4),
+                    Chip(
+                      label: Text(restaurant.category),
+                      visualDensity: VisualDensity.compact,
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      restaurant.address,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const Padding(
+              padding: EdgeInsets.only(top: 44, right: 8),
+              child: Icon(Icons.chevron_right),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
