@@ -2,6 +2,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import 'firebase_options.dart';
 import 'repositories/auth_repository.dart';
 import 'repositories/restaurant_repository.dart';
 import 'router/app_router.dart';
@@ -13,7 +14,9 @@ Future<void> main() async {
 
   Object? firebaseError;
   try {
-    await Firebase.initializeApp();
+    await Firebase.initializeApp(
+      options: DefaultFirebaseOptions.currentPlatform,
+    );
   } catch (error) {
     firebaseError = error;
   }

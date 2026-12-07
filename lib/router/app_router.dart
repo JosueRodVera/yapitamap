@@ -26,7 +26,11 @@ class AppRouter {
       final authenticated = authViewModel.isAuthenticated;
       final initialized = authViewModel.initialized;
 
-      if (!initialized) return null;
+      if (!initialized) {
+        return location == '/login' || location == '/register'
+            ? null
+            : '/login';
+      }
       if (!authenticated && location != '/login' && location != '/register') {
         return '/login';
       }

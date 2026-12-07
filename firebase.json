@@ -1,0 +1,24 @@
+{
+  "firestore": {
+    "rules": "firestore.rules"
+  },
+  "flutter": {
+    "platforms": {
+      "android": {
+        "default": {
+          "projectId": "yapitamap",
+          "appId": "1:554788196171:android:bf746d437c001030cee2ce",
+          "fileOutput": "android/app/google-services.json"
+        }
+      },
+      "dart": {
+        "lib/firebase_options.dart": {
+          "projectId": "yapitamap",
+          "configurations": {
+            "android": "1:554788196171:android:bf746d437c001030cee2ce"
+          }
+        }
+      }
+    }
+  }
+}

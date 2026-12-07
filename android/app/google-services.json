@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "554788196171",
+    "project_id": "yapitamap",
+    "storage_bucket": "yapitamap.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:554788196171:android:bf746d437c001030cee2ce",
+        "android_client_info": {
+          "package_name": "com.yapitamap.yapitamap"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyArK8EFJiXyiirp5a33FWSYoVfvJVPLZKE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

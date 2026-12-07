@@ -1,4 +1,3 @@
-<<<<<<< HEAD
 # Miscellaneous
 *.class
 *.log
@@ -47,15 +46,12 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
-=======
+
 # See https://www.dartlang.org/guides/libraries/private-files
 
 # Files and directories created by pub
-.dart_tool/
 .packages
-build/
 # If you're building an application, you may want to check-in your pubspec.lock
-pubspec.lock
 
 # Directory created by dartdoc
 # If you don't generate documentation locally you can remove this line.
@@ -77,4 +73,8 @@ doc/api/
 
 .flutter-plugins
 .flutter-plugins-dependencies
->>>>>>> 0a63ed6854945ded3681488e00ba168d8de2d9ea
+
+# Local machine configuration and private signing material
+/android/local.properties
+*.jks
+*.keystore

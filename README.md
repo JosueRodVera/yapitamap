@@ -34,9 +34,9 @@ El proyecto usa MVVM:
 1. Crea o selecciona un proyecto de Firebase.
 2. Habilita Authentication y el proveedor Email/Password.
 3. Crea una base Cloud Firestore.
-4. Registra la aplicación Android con el package `com.yapitamap.yapitamap`.
+4. El identificador objetivo para Android es `com.yapamap.yapamap`. La configuración local actual aún usa `com.yapitamap.yapitamap`; registra la app objetivo en Firebase y descarga una configuración compatible antes de cambiar el identificador local o publicar.
 5. Descarga `google-services.json` y colócalo en `android/app/google-services.json`.
-6. Define reglas de seguridad antes de publicar. Para desarrollo controlado, permitir operaciones autenticadas en `restaurants` es el mínimo requerido.
+6. Revisa las reglas en `firestore.rules`; estas permiten lectura a usuarios autenticados y limitan cambios de establecimientos a su creador. No uses reglas públicas. Para desplegarlas, valida primero el proyecto y luego ejecuta `firebase deploy --only firestore:rules`.
 7. Reinicia la aplicación.
 
 La colección `restaurants` usa: `name`, `description`, `category`, `address`, `latitude`, `longitude`, `imageUrl`, `createdBy` y `createdAt`.
