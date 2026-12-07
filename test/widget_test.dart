@@ -1,30 +1,37 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart';
 
-import 'package:yapitamap/main.dart';
+import 'package:yapitamap/models/restaurant.dart';
+import 'package:yapitamap/services/cloudinary_service.dart';
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+  test('Restaurant serializes the required Firestore fields', () {
+    final restaurant = Restaurant(
+      id: 'test-id',
+      name: 'La Buena Mesa',
+      description: 'Comida local',
+      category: 'Restaurante',
+      address: 'Centro',
+      latitude: -16.398,
+      longitude: -71.535,
+      imageUrl: '',
+      createdBy: 'user-id',
+      createdAt: DateTime(2026, 1, 1),
+    );
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+    final data = restaurant.toFirestore();
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
+    expect(data['name'], 'La Buena Mesa');
+    expect(data['description'], 'Comida local');
+    expect(data['category'], 'Restaurante');
+    expect(data['address'], 'Centro');
+    expect(data['latitude'], -16.398);
+    expect(data['longitude'], -71.535);
+    expect(data['imageUrl'], '');
+    expect(data['createdBy'], 'user-id');
+    expect(data.containsKey('createdAt'), isTrue);
+  });
 
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+  test('Cloudinary configuration is optional and starts disabled', () {
+    expect(CloudinaryService().isConfigured, isFalse);
   });
 }
