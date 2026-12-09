@@ -8,7 +8,7 @@ import '../services/cloudinary_service.dart';
 
 class RestaurantViewModel extends ChangeNotifier {
   RestaurantViewModel(this._repository) {
-    _subscription = _repository.watchRestaurants().listen(
+    _subscription = _repository.watchApprovedRestaurants().listen(
       (restaurants) {
         _restaurants = restaurants;
         _loading = false;
@@ -17,7 +17,7 @@ class RestaurantViewModel extends ChangeNotifier {
       },
       onError: (Object error) {
         _loading = false;
-        _error = error.toString();
+        _error = 'No fue posible cargar los establecimientos.';
         notifyListeners();
       },
     );
@@ -41,8 +41,8 @@ class RestaurantViewModel extends ChangeNotifier {
   Future<Restaurant?> getRestaurant(String id) async {
     try {
       return await _repository.getRestaurant(id);
-    } catch (error) {
-      _error = error.toString();
+    } catch (_) {
+      _error = 'No fue posible cargar el establecimiento.';
       notifyListeners();
       return null;
     }
@@ -57,16 +57,21 @@ class RestaurantViewModel extends ChangeNotifier {
     required double longitude,
     required String createdBy,
     Uint8List? imageBytes,
-  }) async {
+    String? imageFileName,
+  }) {
     return _save(() async {
-      String imageUrl = '';
+      var imageUrl = '';
+      var imageUrls = <String>[];
+      var imagePublicIds = <String>[];
       if (imageBytes != null) {
-        imageUrl =
-            await _cloudinary.upload(
-              imageBytes,
+        final upload = await _cloudinary.upload(
+          imageBytes,
+          imageFileName ??
               'restaurant-${DateTime.now().millisecondsSinceEpoch}.jpg',
-            ) ??
-            '';
+        );
+        imageUrl = upload.secureUrl;
+        imageUrls = [upload.secureUrl];
+        imagePublicIds = [upload.publicId];
       }
       await _repository.createRestaurant(
         Restaurant(
@@ -78,8 +83,11 @@ class RestaurantViewModel extends ChangeNotifier {
           latitude: latitude,
           longitude: longitude,
           imageUrl: imageUrl,
+          imageUrls: imageUrls,
+          imagePublicIds: imagePublicIds,
           createdBy: createdBy,
           createdAt: DateTime.now(),
+          status: 'pending',
         ),
       );
     });
@@ -101,7 +109,9 @@ class RestaurantViewModel extends ChangeNotifier {
       await operation();
       return true;
     } catch (error) {
-      _error = error.toString();
+      _error = error is Exception
+          ? error.toString().replaceFirst('Exception: ', '')
+          : 'No fue posible guardar el establecimiento.';
       return false;
     } finally {
       _saving = false;

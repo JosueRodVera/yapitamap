@@ -109,6 +109,26 @@ class _RestaurantCard extends StatelessWidget {
                       visualDensity: VisualDensity.compact,
                     ),
                     const SizedBox(height: 4),
+                    if (restaurant.status == 'approved')
+                      const Row(
+                        children: [
+                          Icon(
+                            Icons.verified,
+                            size: 16,
+                            color: Color(0xFF2E7D32),
+                          ),
+                          SizedBox(width: 4),
+                          Expanded(
+                            child: Text(
+                              'Aprobado por los administradores',
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(fontSize: 12),
+                            ),
+                          ),
+                        ],
+                      ),
+                    const SizedBox(height: 4),
                     Text(
                       restaurant.address,
                       maxLines: 2,

@@ -107,6 +107,7 @@ class _RestaurantFormViewState extends State<RestaurantFormView> {
         longitude: double.parse(_longitude.text),
         createdBy: auth.user?.uid ?? '',
         imageBytes: bytes,
+        imageFileName: _selectedImage?.name,
       );
     } else {
       success = await restaurantViewModel.update(

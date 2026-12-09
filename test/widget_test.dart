@@ -31,7 +31,7 @@ void main() {
     expect(data.containsKey('createdAt'), isTrue);
   });
 
-  test('Cloudinary configuration is optional and starts disabled', () {
-    expect(CloudinaryService().isConfigured, isFalse);
+  test('Cloudinary configuration uses the YapaMap preset', () {
+    expect(CloudinaryService().isConfigured, isTrue);
   });
 }

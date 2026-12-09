@@ -6,98 +6,80 @@ service cloud.firestore {
       return request.auth != null;
     }
 
-    function validRestaurant(data) {
-      return data.keys().hasAll([
-          'name',
-          'description',
-          'category',
-          'address',
-          'latitude',
-          'longitude',
-          'imageUrl',
-          'createdBy',
-          'createdAt'
-        ])
-        && data.keys().hasOnly([
-          'name',
-          'description',
-          'category',
-          'address',
-          'latitude',
-          'longitude',
-          'imageUrl',
-          'createdBy',
-          'createdAt'
-        ])
-        && data.name is string
-        && data.description is string
-        && data.category is string
-        && data.address is string
-        && data.latitude is number
-        && data.longitude is number
-        && data.latitude >= -90
-        && data.latitude <= 90
-        && data.longitude >= -180
-        && data.longitude <= 180
-        && data.imageUrl is string
-        && data.createdBy is string
-        && data.createdAt is timestamp;
+    function isAdmin() {
+      return signedIn()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
     }
 
-    function validFavorite(data) {
-      return data.keys().hasAll(['userId', 'restaurantId', 'createdAt'])
-        && data.keys().hasOnly(['userId', 'restaurantId', 'createdAt'])
-        && data.userId is string
-        && data.restaurantId is string
-        && data.createdAt is timestamp
-        && exists(
-          /databases/$(database)/documents/restaurants/$(data.restaurantId)
-        );
+    function ownsUser(userId) {
+      return signedIn() && request.auth.uid == userId;
     }
 
     match /users/{userId} {
-      allow read, delete: if signedIn() && request.auth.uid == userId;
-      allow create: if signedIn()
-        && request.auth.uid == userId
-        && request.resource.data.keys().hasAll(['name', 'email', 'createdAt'])
-        && request.resource.data.keys().hasOnly(['name', 'email', 'createdAt'])
-        && request.resource.data.name is string
+      allow create: if ownsUser(userId)
+        && request.resource.data.uid == request.auth.uid
         && request.resource.data.email == request.auth.token.email
-        && request.resource.data.createdAt is timestamp;
-      allow update: if signedIn()
-        && request.auth.uid == userId
-        && request.resource.data.keys().hasAll(['name', 'email', 'createdAt'])
-        && request.resource.data.keys().hasOnly(['name', 'email', 'createdAt'])
-        && request.resource.data.name is string
-        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.role == 'user'
+        && request.resource.data.keys().hasAny(['name', 'email', 'role', 'createdAt', 'updatedAt']);
+
+      allow read: if ownsUser(userId) || isAdmin();
+
+      allow update: if ownsUser(userId)
+        && request.resource.data.role == resource.data.role
+        && request.resource.data.uid == resource.data.uid
+        && request.resource.data.email == resource.data.email
         && request.resource.data.createdAt == resource.data.createdAt;
+
+      allow delete: if false;
     }
 
     match /restaurants/{restaurantId} {
-      allow read: if signedIn();
+      allow read: if signedIn() && (
+        (resource.data.status == 'approved')
+        || resource.data.createdBy == request.auth.uid
+        || isAdmin()
+      );
+
       allow create: if signedIn()
-        && validRestaurant(request.resource.data)
-        && request.resource.data.createdBy == request.auth.uid;
-      allow update: if signedIn()
-        && resource.data.createdBy == request.auth.uid
-        && validRestaurant(request.resource.data)
-        && request.resource.data.createdBy == resource.data.createdBy
-        && request.resource.data.createdAt == resource.data.createdAt;
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.status == 'pending'
+        && request.resource.data.name is string
+        && request.resource.data.description is string
+        && request.resource.data.category is string
+        && request.resource.data.address is string
+        && ((request.resource.data.location is latlng)
+          || (request.resource.data.latitude is number
+            && request.resource.data.longitude is number));
+
+      allow update: if signedIn() && (
+        (
+          resource.data.createdBy == request.auth.uid
+          && resource.data.status != 'approved'
+          && request.resource.data.createdBy == resource.data.createdBy
+          && request.resource.data.status == 'pending'
+          && request.resource.data.reviewedBy == resource.data.reviewedBy
+          && request.resource.data.reviewedAt == resource.data.reviewedAt
+        )
+        || (isAdmin()
+          && request.resource.data.createdBy == resource.data.createdBy)
+      );
+
       allow delete: if signedIn()
-        && resource.data.createdBy == request.auth.uid;
+        && (resource.data.createdBy == request.auth.uid || isAdmin());
     }
 
     match /favorites/{favoriteId} {
       allow read, delete: if signedIn()
         && resource.data.userId == request.auth.uid;
       allow create: if signedIn()
-        && validFavorite(request.resource.data)
-        && request.resource.data.userId == request.auth.uid;
-      allow update: if signedIn()
-        && resource.data.userId == request.auth.uid
-        && validFavorite(request.resource.data)
-        && request.resource.data.userId == resource.data.userId
-        && request.resource.data.createdAt == resource.data.createdAt;
+        && request.resource.data.userId == request.auth.uid
+        && exists(/databases/$(database)/documents/restaurants/$(request.resource.data.restaurantId));
+      allow update: if false;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
     }
   }
 }

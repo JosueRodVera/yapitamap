@@ -79,6 +79,22 @@ class RestaurantDetailView extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(height: 8),
+                      if (restaurant.status == 'approved')
+                        const Chip(
+                          avatar: Icon(Icons.verified, size: 18),
+                          label: Text('Aprobado por los administradores'),
+                        )
+                      else if (restaurant.status == 'pending')
+                        const Chip(label: Text('Pendiente de revisión'))
+                      else if (restaurant.status == 'rejected')
+                        Chip(
+                          label: Text(
+                            restaurant.rejectionReason?.isNotEmpty == true
+                                ? 'Rechazado: ${restaurant.rejectionReason}'
+                                : 'Rechazado',
+                          ),
+                        ),
+                      const SizedBox(height: 8),
                       Text(
                         'Descripción',
                         style: Theme.of(context).textTheme.titleMedium,

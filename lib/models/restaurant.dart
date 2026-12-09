@@ -12,6 +12,12 @@ class Restaurant {
     required this.imageUrl,
     required this.createdBy,
     required this.createdAt,
+    this.status = 'pending',
+    this.imageUrls = const [],
+    this.imagePublicIds = const [],
+    this.reviewedBy,
+    this.reviewedAt,
+    this.rejectionReason,
   });
 
   final String id;
@@ -22,24 +28,58 @@ class Restaurant {
   final double latitude;
   final double longitude;
   final String imageUrl;
+  final List<String> imageUrls;
+  final List<String> imagePublicIds;
   final String createdBy;
   final DateTime createdAt;
+  final String status;
+  final String? reviewedBy;
+  final DateTime? reviewedAt;
+  final String? rejectionReason;
 
   factory Restaurant.fromSnapshot(
     DocumentSnapshot<Map<String, dynamic>> snapshot,
   ) {
     final data = snapshot.data() ?? <String, dynamic>{};
+    GeoPoint? location;
+    final rawLocation = data['location'];
+    if (rawLocation is GeoPoint) location = rawLocation;
+
+    final latitude =
+        location?.latitude.toDouble() ??
+        (data['latitude'] as num?)?.toDouble() ??
+        0;
+    final longitude =
+        location?.longitude.toDouble() ??
+        (data['longitude'] as num?)?.toDouble() ??
+        0;
+
+    final imageUrls = (data['imageUrls'] as List<dynamic>? ?? const [])
+        .whereType<String>()
+        .toList();
+    final legacyImage = (data['imageUrl'] as String?) ?? '';
+
     return Restaurant(
       id: snapshot.id,
       name: (data['name'] as String?) ?? '',
       description: (data['description'] as String?) ?? '',
       category: (data['category'] as String?) ?? '',
       address: (data['address'] as String?) ?? '',
-      latitude: (data['latitude'] as num?)?.toDouble() ?? 0,
-      longitude: (data['longitude'] as num?)?.toDouble() ?? 0,
-      imageUrl: (data['imageUrl'] as String?) ?? '',
+      latitude: latitude,
+      longitude: longitude,
+      imageUrl: legacyImage.isNotEmpty
+          ? legacyImage
+          : (imageUrls.isNotEmpty ? imageUrls.first : ''),
+      imageUrls: imageUrls,
+      imagePublicIds: (data['imagePublicIds'] as List<dynamic>? ?? const [])
+          .whereType<String>()
+          .toList(),
       createdBy: (data['createdBy'] as String?) ?? '',
       createdAt: (data['createdAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
+      status: (data['status'] as String?) ?? 'approved',
+      reviewedBy: data['reviewedBy'] as String?,
+      reviewedAt: (data['reviewedAt'] as Timestamp?)?.toDate(),
+      rejectionReason: data['rejectionReason'] as String?,
     );
   }
 
@@ -48,11 +88,19 @@ class Restaurant {
     'description': description,
     'category': category,
     'address': address,
+    'location': GeoPoint(latitude, longitude),
     'latitude': latitude,
     'longitude': longitude,
     'imageUrl': imageUrl,
+    'imageUrls': imageUrls,
+    'imagePublicIds': imagePublicIds,
     'createdBy': createdBy,
+    'status': status,
     'createdAt': Timestamp.fromDate(createdAt),
+    'updatedAt': FieldValue.serverTimestamp(),
+    if (reviewedBy != null) 'reviewedBy': reviewedBy,
+    if (reviewedAt != null) 'reviewedAt': Timestamp.fromDate(reviewedAt!),
+    if (rejectionReason != null) 'rejectionReason': rejectionReason,
   };
 
   Restaurant copyWith({
@@ -64,8 +112,14 @@ class Restaurant {
     double? latitude,
     double? longitude,
     String? imageUrl,
+    List<String>? imageUrls,
+    List<String>? imagePublicIds,
     String? createdBy,
     DateTime? createdAt,
+    String? status,
+    String? reviewedBy,
+    DateTime? reviewedAt,
+    String? rejectionReason,
   }) {
     return Restaurant(
       id: id ?? this.id,
@@ -76,8 +130,14 @@ class Restaurant {
       latitude: latitude ?? this.latitude,
       longitude: longitude ?? this.longitude,
       imageUrl: imageUrl ?? this.imageUrl,
+      imageUrls: imageUrls ?? this.imageUrls,
+      imagePublicIds: imagePublicIds ?? this.imagePublicIds,
       createdBy: createdBy ?? this.createdBy,
       createdAt: createdAt ?? this.createdAt,
+      status: status ?? this.status,
+      reviewedBy: reviewedBy ?? this.reviewedBy,
+      reviewedAt: reviewedAt ?? this.reviewedAt,
+      rejectionReason: rejectionReason ?? this.rejectionReason,
     );
   }
 }
