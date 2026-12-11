@@ -26,6 +26,8 @@ void main() {
     expect(data['address'], 'Centro');
     expect(data['latitude'], -16.398);
     expect(data['longitude'], -71.535);
+    expect(data['location'].latitude, -16.398);
+    expect(data['location'].longitude, -71.535);
     expect(data['imageUrl'], '');
     expect(data['createdBy'], 'user-id');
     expect(data.containsKey('createdAt'), isTrue);

@@ -8,6 +8,7 @@ import '../views/restaurants/restaurant_form_view.dart';
 import '../views/restaurants/restaurant_detail_view.dart';
 import '../models/restaurant.dart';
 import '../views/setup/firebase_setup_view.dart';
+import '../views/admin/admin_view.dart';
 
 class AppRouter {
   AppRouter({required this.authViewModel, this.firebaseError});
@@ -35,6 +36,9 @@ class AppRouter {
         return '/login';
       }
       if (authenticated && (location == '/login' || location == '/register')) {
+        return '/restaurants';
+      }
+      if (location == '/admin' && !authViewModel.isAdmin) {
         return '/restaurants';
       }
       return null;
@@ -71,6 +75,7 @@ class AppRouter {
         builder: (context, state) =>
             RestaurantDetailView(restaurantId: state.pathParameters['id']!),
       ),
+      GoRoute(path: '/admin', builder: (context, state) => const AdminView()),
     ],
   );
 }

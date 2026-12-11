@@ -1,12 +1,15 @@
+import 'dart:typed_data';
+
 import 'package:material_ui/material_ui.dart';
-import 'package:geolocator/geolocator.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
+import 'package:latlong2/latlong.dart';
 
 import '../../models/restaurant.dart';
 import '../../viewmodels/auth_view_model.dart';
 import '../../viewmodels/restaurant_view_model.dart';
+import '../map/location_picker_view.dart';
 
 class RestaurantFormView extends StatefulWidget {
   const RestaurantFormView({super.key, this.restaurant});
@@ -21,12 +24,22 @@ class _RestaurantFormViewState extends State<RestaurantFormView> {
   final _formKey = GlobalKey<FormState>();
   final _name = TextEditingController();
   final _description = TextEditingController();
-  final _category = TextEditingController();
   final _address = TextEditingController();
-  final _latitude = TextEditingController();
-  final _longitude = TextEditingController();
-  XFile? _selectedImage;
-  bool _gettingLocation = false;
+  final List<XFile> _selectedImages = [];
+  String? _category;
+  LatLng? _selectedLocation;
+  static const _categories = [
+    'Restaurante',
+    'Cafetería',
+    'Comida rápida',
+    'Pizzería',
+    'Hamburguesería',
+    'Parrillada',
+    'Comida tradicional',
+    'Comida internacional',
+    'Postres y heladerías',
+    'Bar y otros establecimientos gastronómicos',
+  ];
 
   @override
   void initState() {
@@ -35,10 +48,13 @@ class _RestaurantFormViewState extends State<RestaurantFormView> {
     if (restaurant != null) {
       _name.text = restaurant.name;
       _description.text = restaurant.description;
-      _category.text = restaurant.category;
+      _category = _categories.contains(restaurant.category)
+          ? restaurant.category
+          : null;
       _address.text = restaurant.address;
-      _latitude.text = restaurant.latitude.toString();
-      _longitude.text = restaurant.longitude.toString();
+      if (restaurant.latitude != 0 || restaurant.longitude != 0) {
+        _selectedLocation = LatLng(restaurant.latitude, restaurant.longitude);
+      }
     }
   }
 
@@ -46,80 +62,80 @@ class _RestaurantFormViewState extends State<RestaurantFormView> {
   void dispose() {
     _name.dispose();
     _description.dispose();
-    _category.dispose();
     _address.dispose();
-    _latitude.dispose();
-    _longitude.dispose();
     super.dispose();
   }
 
-  Future<void> _pickImage() async {
-    final image = await ImagePicker().pickImage(
-      source: ImageSource.gallery,
-      imageQuality: 82,
-    );
-    if (image != null) {
-      setState(() => _selectedImage = image);
+  Future<void> _pickImages() async {
+    final images = await ImagePicker().pickMultiImage(imageQuality: 82);
+    if (images.isNotEmpty) {
+      setState(() {
+        _selectedImages
+          ..clear()
+          ..addAll(images);
+      });
     }
   }
 
-  Future<void> _getLocation() async {
-    setState(() => _gettingLocation = true);
-    try {
-      var serviceEnabled = await Geolocator.isLocationServiceEnabled();
-      if (!serviceEnabled) {
-        throw Exception('Activa la ubicación del dispositivo.');
-      }
-      var permission = await Geolocator.checkPermission();
-      if (permission == LocationPermission.denied) {
-        permission = await Geolocator.requestPermission();
-      }
-      if (permission == LocationPermission.denied ||
-          permission == LocationPermission.deniedForever) {
-        throw Exception('El permiso de ubicación fue denegado.');
-      }
-      final position = await Geolocator.getCurrentPosition();
-      _latitude.text = position.latitude.toString();
-      _longitude.text = position.longitude.toString();
-    } catch (error) {
-      if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(error.toString())));
-      }
-    } finally {
-      if (mounted) setState(() => _gettingLocation = false);
+  Future<void> _selectLocation() async {
+    final selected = await Navigator.of(context).push<LatLng>(
+      MaterialPageRoute(
+        builder: (_) => LocationPickerView(initialLocation: _selectedLocation),
+      ),
+    );
+    if (selected != null && mounted) {
+      setState(() => _selectedLocation = selected);
     }
   }
 
   Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;
+    final location = _selectedLocation;
+    if (location == null ||
+        location.latitude.abs() > 90 ||
+        location.longitude.abs() > 180) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Selecciona la ubicación del establecimiento en el mapa.',
+          ),
+        ),
+      );
+      return;
+    }
     final restaurantViewModel = context.read<RestaurantViewModel>();
     final auth = context.read<AuthViewModel>();
-    final bytes = await _selectedImage?.readAsBytes();
+    final imageBytes = <Uint8List>[];
+    final imageNames = <String>[];
+    for (final image in _selectedImages) {
+      imageBytes.add(await image.readAsBytes());
+      imageNames.add(image.name);
+    }
     bool success;
     if (widget.restaurant == null) {
       success = await restaurantViewModel.create(
         name: _name.text.trim(),
         description: _description.text.trim(),
-        category: _category.text.trim(),
+        category: _category!,
         address: _address.text.trim(),
-        latitude: double.parse(_latitude.text),
-        longitude: double.parse(_longitude.text),
+        latitude: location.latitude,
+        longitude: location.longitude,
         createdBy: auth.user?.uid ?? '',
-        imageBytes: bytes,
-        imageFileName: _selectedImage?.name,
+        imageBytesList: imageBytes,
+        imageNames: imageNames,
       );
     } else {
-      success = await restaurantViewModel.update(
-        widget.restaurant!.copyWith(
-          name: _name.text.trim(),
-          description: _description.text.trim(),
-          category: _category.text.trim(),
-          address: _address.text.trim(),
-          latitude: double.parse(_latitude.text),
-          longitude: double.parse(_longitude.text),
-        ),
+      final updated = widget.restaurant!.copyWith(
+        name: _name.text.trim(),
+        description: _description.text.trim(),
+        category: _category!,
+        address: _address.text.trim(),
+        latitude: location.latitude,
+        longitude: location.longitude,
       );
+      success = widget.restaurant!.status == 'rejected'
+          ? await restaurantViewModel.resubmit(updated)
+          : await restaurantViewModel.update(updated);
     }
     if (!mounted) return;
     if (success) {
@@ -155,7 +171,7 @@ class _RestaurantFormViewState extends State<RestaurantFormView> {
           children: [
             Card(
               child: InkWell(
-                onTap: viewModel.saving ? null : _pickImage,
+                onTap: viewModel.saving ? null : _pickImages,
                 child: Padding(
                   padding: const EdgeInsets.all(16),
                   child: Row(
@@ -164,11 +180,11 @@ class _RestaurantFormViewState extends State<RestaurantFormView> {
                       const SizedBox(width: 12),
                       Expanded(
                         child: Text(
-                          _selectedImage == null
+                          _selectedImages.isEmpty
                               ? (isEditing
-                                    ? 'Cambiar fotografía (opcional)'
-                                    : 'Agregar fotografía')
-                              : _selectedImage!.name,
+                                    ? 'Agregar fotografías adicionales'
+                                    : 'Agregar fotografías')
+                              : '${_selectedImages.length} fotografía(s) seleccionada(s)',
                         ),
                       ),
                       const Icon(Icons.chevron_right),
@@ -177,6 +193,55 @@ class _RestaurantFormViewState extends State<RestaurantFormView> {
                 ),
               ),
             ),
+            if (_selectedImages.isNotEmpty)
+              SizedBox(
+                height: 110,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  itemCount: _selectedImages.length,
+                  separatorBuilder: (_, _) => const SizedBox(width: 8),
+                  itemBuilder: (context, index) {
+                    return FutureBuilder<Uint8List>(
+                      future: _selectedImages[index].readAsBytes(),
+                      builder: (context, snapshot) {
+                        if (!snapshot.hasData) {
+                          return const SizedBox(
+                            width: 110,
+                            child: Center(child: CircularProgressIndicator()),
+                          );
+                        }
+                        return Stack(
+                          children: [
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(8),
+                              child: Image.memory(
+                                snapshot.data!,
+                                width: 110,
+                                height: 110,
+                                fit: BoxFit.cover,
+                              ),
+                            ),
+                            Positioned(
+                              right: 2,
+                              top: 2,
+                              child: IconButton(
+                                style: IconButton.styleFrom(
+                                  backgroundColor: Colors.black54,
+                                  foregroundColor: Colors.white,
+                                ),
+                                onPressed: () => setState(
+                                  () => _selectedImages.removeAt(index),
+                                ),
+                                icon: const Icon(Icons.close, size: 18),
+                              ),
+                            ),
+                          ],
+                        );
+                      },
+                    );
+                  },
+                ),
+              ),
             if (!viewModel.cloudinaryConfigured)
               const Card(
                 child: Padding(
@@ -197,15 +262,20 @@ class _RestaurantFormViewState extends State<RestaurantFormView> {
                   (value?.trim().isEmpty ?? true) ? 'Ingresa el nombre.' : null,
             ),
             const SizedBox(height: 12),
-            TextFormField(
-              controller: _category,
-              decoration: const InputDecoration(
-                labelText: 'Categoría',
-                hintText: 'Restaurante, cafetería, cevichería...',
-              ),
-              validator: (value) => (value?.trim().isEmpty ?? true)
-                  ? 'Ingresa la categoría.'
-                  : null,
+            DropdownButtonFormField<String>(
+              initialValue: _category,
+              decoration: const InputDecoration(labelText: 'Categoría'),
+              items: _categories
+                  .map(
+                    (category) => DropdownMenuItem(
+                      value: category,
+                      child: Text(category),
+                    ),
+                  )
+                  .toList(),
+              onChanged: (value) => setState(() => _category = value),
+              validator: (value) =>
+                  value == null ? 'Selecciona una categoría.' : null,
             ),
             const SizedBox(height: 12),
             TextFormField(
@@ -216,24 +286,36 @@ class _RestaurantFormViewState extends State<RestaurantFormView> {
                   : null,
             ),
             const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(child: _coordinateField(_latitude, 'Latitud')),
-                const SizedBox(width: 12),
-                Expanded(child: _coordinateField(_longitude, 'Longitud')),
-              ],
+            Card(
+              child: ListTile(
+                leading: Icon(
+                  _selectedLocation == null
+                      ? Icons.add_location_alt_outlined
+                      : Icons.location_on,
+                  color: _selectedLocation == null
+                      ? null
+                      : const Color(0xFF43A047),
+                ),
+                title: const Text('Ubicación del establecimiento'),
+                subtitle: Text(
+                  _selectedLocation == null
+                      ? 'Todavía no has seleccionado una ubicación'
+                      : '${_selectedLocation!.latitude.toStringAsFixed(6)}, '
+                            '${_selectedLocation!.longitude.toStringAsFixed(6)}',
+                ),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: viewModel.saving ? null : _selectLocation,
+              ),
             ),
             const SizedBox(height: 8),
             OutlinedButton.icon(
-              onPressed: _gettingLocation ? null : _getLocation,
-              icon: _gettingLocation
-                  ? const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.my_location),
-              label: const Text('Usar mi ubicación'),
+              onPressed: viewModel.saving ? null : _selectLocation,
+              icon: const Icon(Icons.map_outlined),
+              label: Text(
+                _selectedLocation == null
+                    ? 'Seleccionar ubicación en el mapa'
+                    : 'Cambiar ubicación en el mapa',
+              ),
             ),
             const SizedBox(height: 12),
             TextFormField(
@@ -266,28 +348,6 @@ class _RestaurantFormViewState extends State<RestaurantFormView> {
           ],
         ),
       ),
-    );
-  }
-
-  Widget _coordinateField(TextEditingController controller, String label) {
-    return TextFormField(
-      controller: controller,
-      keyboardType: const TextInputType.numberWithOptions(
-        decimal: true,
-        signed: true,
-      ),
-      decoration: InputDecoration(labelText: label),
-      validator: (value) {
-        final number = double.tryParse(value?.trim() ?? '');
-        if (number == null) return 'Valor inválido';
-        if (label == 'Latitud' && (number < -90 || number > 90)) {
-          return 'Debe estar entre -90 y 90';
-        }
-        if (label == 'Longitud' && (number < -180 || number > 180)) {
-          return 'Debe estar entre -180 y 180';
-        }
-        return null;
-      },
     );
   }
 }

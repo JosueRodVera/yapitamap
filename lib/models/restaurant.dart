@@ -58,6 +58,19 @@ class Restaurant {
         .whereType<String>()
         .toList();
     final legacyImage = (data['imageUrl'] as String?) ?? '';
+    final rawCreatedAt = data['createdAt'];
+    final createdAt = rawCreatedAt is Timestamp
+        ? rawCreatedAt.toDate()
+        : rawCreatedAt is String
+        ? DateTime.tryParse(rawCreatedAt) ?? DateTime.now()
+        : DateTime.now();
+    final rawStatus = (data['status'] as String?)?.trim().toLowerCase();
+    final status = switch (rawStatus) {
+      'pending' => 'pending',
+      'rejected' => 'rejected',
+      'approved' => 'approved',
+      _ => 'approved',
+    };
 
     return Restaurant(
       id: snapshot.id,
@@ -75,8 +88,8 @@ class Restaurant {
           .whereType<String>()
           .toList(),
       createdBy: (data['createdBy'] as String?) ?? '',
-      createdAt: (data['createdAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
-      status: (data['status'] as String?) ?? 'approved',
+      createdAt: createdAt,
+      status: status,
       reviewedBy: data['reviewedBy'] as String?,
       reviewedAt: (data['reviewedAt'] as Timestamp?)?.toDate(),
       rejectionReason: data['rejectionReason'] as String?,

@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../../viewmodels/auth_view_model.dart';
+import '../../viewmodels/theme_view_model.dart';
 import '../restaurants/restaurant_list_view.dart';
 import '../map/map_view.dart';
 
@@ -34,23 +35,82 @@ class HomeView extends StatelessWidget {
           PopupMenuButton<String>(
             onSelected: (value) {
               if (value == 'logout') auth.signOut();
+              if (value == 'admin') context.push('/admin');
+              if (value == 'theme') {
+                showDialog<void>(
+                  context: context,
+                  builder: (dialogContext) => SimpleDialog(
+                    title: const Text('Tema de YapaMap'),
+                    children: [
+                      SimpleDialogOption(
+                        onPressed: () {
+                          dialogContext.read<ThemeViewModel>().setMode(
+                            ThemeMode.system,
+                          );
+                          Navigator.pop(dialogContext);
+                        },
+                        child: const Text('Seguir tema del sistema'),
+                      ),
+                      SimpleDialogOption(
+                        onPressed: () {
+                          dialogContext.read<ThemeViewModel>().setMode(
+                            ThemeMode.light,
+                          );
+                          Navigator.pop(dialogContext);
+                        },
+                        child: const Text('Modo claro'),
+                      ),
+                      SimpleDialogOption(
+                        onPressed: () {
+                          dialogContext.read<ThemeViewModel>().setMode(
+                            ThemeMode.dark,
+                          );
+                          Navigator.pop(dialogContext);
+                        },
+                        child: const Text('Modo oscuro'),
+                      ),
+                    ],
+                  ),
+                );
+              }
             },
             itemBuilder: (context) => [
-              PopupMenuItem(
+              PopupMenuItem<String>(
                 value: 'account',
                 enabled: false,
                 child: Text(auth.user?.email ?? ''),
               ),
-              const PopupMenuItem(
+              PopupMenuItem<String>(
                 value: 'logout',
                 child: Row(
                   children: [
-                    Icon(Icons.logout),
-                    SizedBox(width: 8),
-                    Text('Cerrar sesión'),
+                    const Icon(Icons.logout),
+                    const SizedBox(width: 8),
+                    const Text('Cerrar sesión'),
                   ],
                 ),
               ),
+              PopupMenuItem<String>(
+                value: 'theme',
+                child: const Row(
+                  children: [
+                    Icon(Icons.brightness_6_outlined),
+                    SizedBox(width: 8),
+                    Text('Tema'),
+                  ],
+                ),
+              ),
+              if (auth.isAdmin)
+                PopupMenuItem<String>(
+                  value: 'admin',
+                  child: Row(
+                    children: [
+                      Icon(Icons.admin_panel_settings),
+                      SizedBox(width: 8),
+                      Text('Panel de administración'),
+                    ],
+                  ),
+                ),
             ],
           ),
         ],

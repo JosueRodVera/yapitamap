@@ -8,6 +8,7 @@ import 'repositories/restaurant_repository.dart';
 import 'router/app_router.dart';
 import 'viewmodels/auth_view_model.dart';
 import 'viewmodels/restaurant_view_model.dart';
+import 'viewmodels/theme_view_model.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -53,6 +54,7 @@ class YapaMapApp extends StatelessWidget {
         ChangeNotifierProvider(
           create: (_) => RestaurantViewModel(restaurantRepository),
         ),
+        ChangeNotifierProvider(create: (_) => ThemeViewModel()),
       ],
       child: Builder(
         builder: (context) {
@@ -60,21 +62,33 @@ class YapaMapApp extends StatelessWidget {
             authViewModel: context.read<AuthViewModel>(),
             firebaseError: firebaseError,
           ).router;
+          final themeViewModel = context.watch<ThemeViewModel>();
           return MaterialApp.router(
             title: 'YapaMap',
             debugShowCheckedModeBanner: false,
+            themeMode: themeViewModel.mode,
             theme: ThemeData(
               useMaterial3: true,
               colorScheme: ColorScheme.fromSeed(
-                seedColor: const Color(0xFFE76F51),
+                seedColor: const Color(0xFF1565C0),
                 brightness: Brightness.light,
               ),
-              scaffoldBackgroundColor: const Color(0xFFFFFBF7),
+              scaffoldBackgroundColor: const Color(0xFFF7FAFC),
               inputDecorationTheme: const InputDecorationTheme(
                 border: OutlineInputBorder(),
               ),
               cardTheme: const CardThemeData(
                 margin: EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+              ),
+            ),
+            darkTheme: ThemeData(
+              useMaterial3: true,
+              colorScheme: ColorScheme.fromSeed(
+                seedColor: const Color(0xFF1565C0),
+                brightness: Brightness.dark,
+              ),
+              inputDecorationTheme: const InputDecorationTheme(
+                border: OutlineInputBorder(),
               ),
             ),
             routerConfig: router,

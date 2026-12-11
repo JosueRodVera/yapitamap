@@ -6,18 +6,54 @@ import '../../models/restaurant.dart';
 import '../../viewmodels/auth_view_model.dart';
 import '../../viewmodels/restaurant_view_model.dart';
 
-class RestaurantDetailView extends StatelessWidget {
+class RestaurantDetailView extends StatefulWidget {
   const RestaurantDetailView({super.key, required this.restaurantId});
 
   final String restaurantId;
 
   @override
+  State<RestaurantDetailView> createState() => _RestaurantDetailViewState();
+}
+
+class _RestaurantDetailViewState extends State<RestaurantDetailView> {
+  int _myRating = 0;
+
+  @override
   Widget build(BuildContext context) {
     final viewModel = context.watch<RestaurantViewModel>();
+    final auth = context.watch<AuthViewModel>();
     return Scaffold(
-      appBar: AppBar(title: const Text('Detalle')),
+      appBar: AppBar(
+        title: const Text('Detalle'),
+        actions: [
+          if (auth.user != null)
+            StreamBuilder<bool>(
+              stream: viewModel.watchFavorite(
+                uid: auth.user!.uid,
+                restaurantId: widget.restaurantId,
+              ),
+              builder: (context, snapshot) {
+                final favorite = snapshot.data ?? false;
+                return IconButton(
+                  tooltip: favorite
+                      ? 'Quitar de favoritos'
+                      : 'Agregar a favoritos',
+                  onPressed: () => viewModel.setFavorite(
+                    uid: auth.user!.uid,
+                    restaurantId: widget.restaurantId,
+                    favorite: !favorite,
+                  ),
+                  icon: Icon(
+                    favorite ? Icons.favorite : Icons.favorite_border,
+                    color: favorite ? const Color(0xFFD32F2F) : null,
+                  ),
+                );
+              },
+            ),
+        ],
+      ),
       body: FutureBuilder<Restaurant?>(
-        future: viewModel.getRestaurant(restaurantId),
+        future: viewModel.getRestaurant(widget.restaurantId),
         builder: (context, snapshot) {
           if (snapshot.connectionState != ConnectionState.done) {
             return const Center(child: CircularProgressIndicator());
@@ -35,19 +71,33 @@ class RestaurantDetailView extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                AspectRatio(
-                  aspectRatio: 16 / 9,
-                  child: restaurant.imageUrl.isNotEmpty
-                      ? Image.network(restaurant.imageUrl, fit: BoxFit.cover)
-                      : Container(
-                          color: const Color(0xFFF1ECE7),
-                          child: const Icon(
-                            Icons.restaurant,
-                            size: 72,
-                            color: Color(0xFF9A6A54),
+                if (restaurant.imageUrls.isNotEmpty)
+                  SizedBox(
+                    height: 260,
+                    child: PageView.builder(
+                      itemCount: restaurant.imageUrls.length,
+                      itemBuilder: (context, index) => Image.network(
+                        restaurant.imageUrls[index],
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, _, _) =>
+                            const ColoredBox(color: Color(0xFFEFF3F7)),
+                      ),
+                    ),
+                  )
+                else
+                  AspectRatio(
+                    aspectRatio: 16 / 9,
+                    child: restaurant.imageUrl.isNotEmpty
+                        ? Image.network(restaurant.imageUrl, fit: BoxFit.cover)
+                        : Container(
+                            color: const Color(0xFFF1ECE7),
+                            child: const Icon(
+                              Icons.restaurant,
+                              size: 72,
+                              color: Color(0xFF9A6A54),
+                            ),
                           ),
-                        ),
-                ),
+                  ),
                 Padding(
                   padding: const EdgeInsets.all(20),
                   child: Column(
@@ -101,6 +151,77 @@ class RestaurantDetailView extends StatelessWidget {
                       ),
                       const SizedBox(height: 6),
                       Text(restaurant.description),
+                      const SizedBox(height: 16),
+                      StreamBuilder<Map<String, dynamic>>(
+                        stream: viewModel.watchRating(widget.restaurantId),
+                        builder: (context, ratingSnapshot) {
+                          final rating = ratingSnapshot.data;
+                          final average =
+                              (rating?['average'] as num?)?.toDouble() ?? 0;
+                          final count =
+                              (rating?['count'] as num?)?.toInt() ?? 0;
+                          if (_myRating == 0 && auth.user != null) {
+                            viewModel
+                                .getMyRating(
+                                  uid: auth.user!.uid,
+                                  restaurantId: widget.restaurantId,
+                                )
+                                .then((value) {
+                                  if (value != null &&
+                                      value != _myRating &&
+                                      mounted) {
+                                    setState(() => _myRating = value);
+                                  }
+                                });
+                          }
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Puntuación',
+                                style: Theme.of(context).textTheme.titleMedium,
+                              ),
+                              Row(
+                                children: [
+                                  Text(
+                                    average.toStringAsFixed(1),
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .headlineSmall,
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Text('$count valoración(es)'),
+                                ],
+                              ),
+                              if (auth.user != null)
+                                Row(
+                                  children: List.generate(5, (index) {
+                                    final value = index + 1;
+                                    return IconButton(
+                                      tooltip: '$value estrellas',
+                                      onPressed: () async {
+                                        await viewModel.setRating(
+                                          uid: auth.user!.uid,
+                                          restaurantId: widget.restaurantId,
+                                          rating: value,
+                                        );
+                                        if (mounted) {
+                                          setState(() => _myRating = value);
+                                        }
+                                      },
+                                      icon: Icon(
+                                        value <= _myRating
+                                            ? Icons.star
+                                            : Icons.star_border,
+                                        color: const Color(0xFFFBC02D),
+                                      ),
+                                    );
+                                  }),
+                                ),
+                            ],
+                          );
+                        },
+                      ),
                       if (canDelete) ...[
                         const SizedBox(height: 24),
                         FilledButton.icon(

@@ -7,9 +7,18 @@ import '../repositories/auth_repository.dart';
 
 class AuthViewModel extends ChangeNotifier {
   AuthViewModel(this._repository) {
-    _subscription = _repository.authStateChanges.listen((user) {
+    _subscription = _repository.authStateChanges.listen((user) async {
       _user = user;
       _initialized = true;
+      if (user == null) {
+        _role = 'user';
+      } else {
+        try {
+          _role = await _repository.getRole(user);
+        } catch (_) {
+          _role = 'user';
+        }
+      }
       notifyListeners();
     });
   }
@@ -21,12 +30,14 @@ class AuthViewModel extends ChangeNotifier {
   bool _initialized = false;
   bool _loading = false;
   String? _error;
+  String _role = 'user';
 
   User? get user => _user;
   bool get isAuthenticated => _user != null;
   bool get initialized => _initialized;
   bool get loading => _loading;
   String? get error => _error;
+  bool get isAdmin => _role == 'admin';
 
   Future<bool> register(String email, String password) =>
       _run(() => _repository.register(email: email, password: password));
