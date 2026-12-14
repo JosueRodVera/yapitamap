@@ -1,0 +1,12 @@
+{
+  "name": "yapitamap-firestore-rules-tests",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test:firestore-rules": "firebase emulators:exec --only firestore --project demo-yapitamap \"node --test test/firestore_rules.test.mjs\""
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^6.0.0",
+    "firebase": "^13.5.0"
+  }
+}

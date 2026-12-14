@@ -8,10 +8,7 @@ class AuthRepository {
 
   Stream<User?> get authStateChanges {
     if (firebaseError != null) return Stream<User?>.empty();
-    return FirebaseAuth.instance.authStateChanges().asyncMap((user) async {
-      if (user != null) await _ensureUserProfile(user);
-      return user;
-    });
+    return FirebaseAuth.instance.authStateChanges();
   }
 
   User? get currentUser =>
@@ -62,10 +59,12 @@ class AuthRepository {
   }
 
   Future<String> getRole(User user) async {
-    final snapshot = await FirebaseFirestore.instance
-        .collection('users')
-        .doc(user.uid)
-        .get();
+    final ref = FirebaseFirestore.instance.collection('users').doc(user.uid);
+    var snapshot = await ref.get();
+    if (!snapshot.exists) {
+      await _ensureUserProfile(user);
+      snapshot = await ref.get();
+    }
     return (snapshot.data()?['role'] as String?) == 'admin' ? 'admin' : 'user';
   }
 

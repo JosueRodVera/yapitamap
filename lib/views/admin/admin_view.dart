@@ -37,8 +37,6 @@ class _AdminViewState extends State<AdminView>
         body: Center(child: Text('Acceso restringido a administradores.')),
       );
     }
-    restaurantView.startAdminStream();
-
     return Scaffold(
       drawer: Drawer(
         child: SafeArea(
@@ -107,6 +105,9 @@ class _RequestList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (viewModel.adminError != null) {
+      return Center(child: Text(viewModel.adminError!));
+    }
     final items = viewModel.allRestaurants
         .where((restaurant) => restaurant.status == status)
         .toList();
@@ -156,12 +157,45 @@ class _RequestCard extends StatelessWidget {
     );
     if (reason == null || !context.mounted) return;
     final auth = context.read<AuthViewModel>();
-    await viewModel.reject(restaurant.id, auth.user?.uid ?? '', reason);
+    final messenger = ScaffoldMessenger.of(context);
+    final rejected = await viewModel.reject(
+      restaurant.id,
+      auth.user?.uid ?? '',
+      reason,
+    );
+    if (!context.mounted) return;
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          rejected
+              ? 'Establecimiento rechazado.'
+              : viewModel.reviewError ?? 'No fue posible rechazarlo.',
+        ),
+      ),
+    );
+  }
+
+  Future<void> _approve(BuildContext context) async {
+    final auth = context.read<AuthViewModel>();
+    final messenger = ScaffoldMessenger.of(context);
+    final approved = await viewModel.approve(
+      restaurant.id,
+      auth.user?.uid ?? '',
+    );
+    if (!context.mounted) return;
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          approved
+              ? 'Establecimiento aprobado.'
+              : viewModel.reviewError ?? 'No fue posible aprobarlo.',
+        ),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    final auth = context.read<AuthViewModel>();
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(12),
@@ -211,10 +245,7 @@ class _RequestCard extends StatelessWidget {
                   const SizedBox(width: 8),
                   Expanded(
                     child: FilledButton(
-                      onPressed: () => viewModel.approve(
-                        restaurant.id,
-                        auth.user?.uid ?? '',
-                      ),
+                      onPressed: () => _approve(context),
                       child: const Text('Aprobar'),
                     ),
                   ),

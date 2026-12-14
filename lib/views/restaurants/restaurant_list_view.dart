@@ -4,7 +4,6 @@ import 'package:provider/provider.dart';
 
 import '../../models/restaurant.dart';
 import '../../viewmodels/restaurant_view_model.dart';
-import '../../viewmodels/auth_view_model.dart';
 
 class RestaurantListView extends StatefulWidget {
   const RestaurantListView({super.key});
@@ -16,21 +15,6 @@ class RestaurantListView extends StatefulWidget {
 class _RestaurantListViewState extends State<RestaurantListView> {
   final _searchController = TextEditingController();
   bool _favoritesOnly = false;
-  String _uid = '';
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final auth = context.watch<AuthViewModel>();
-    final uid = auth.user?.uid ?? '';
-    if (uid != _uid) {
-      _uid = uid;
-      if (uid.isNotEmpty) {
-        context.read<RestaurantViewModel>().startFavoritesStream(uid);
-      }
-    }
-  }
-
   @override
   void dispose() {
     _searchController.dispose();

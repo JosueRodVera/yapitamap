@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:yapitamap/models/restaurant.dart';
+import 'package:yapitamap/repositories/restaurant_repository.dart';
 import 'package:yapitamap/services/cloudinary_service.dart';
 
 void main() {
@@ -35,5 +36,18 @@ void main() {
 
   test('Cloudinary configuration uses the YapaMap preset', () {
     expect(CloudinaryService().isConfigured, isTrue);
+  });
+
+  test('Rating outside 1 to 5 is rejected before Firestore access', () async {
+    final repository = RestaurantRepository();
+
+    await expectLater(
+      repository.setRating(
+        uid: 'user-id',
+        restaurantId: 'restaurant-id',
+        rating: 6,
+      ),
+      throwsArgumentError,
+    );
   });
 }

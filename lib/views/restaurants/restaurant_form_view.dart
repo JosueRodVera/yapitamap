@@ -143,7 +143,10 @@ class _RestaurantFormViewState extends State<RestaurantFormView> {
         SnackBar(
           content: Text(
             widget.restaurant == null
-                ? 'Establecimiento registrado'
+                ? (restaurantViewModel.notificationWarning == null
+                      ? 'Establecimiento registrado'
+                      : 'Establecimiento registrado; '
+                            '${restaurantViewModel.notificationWarning}')
                 : 'Información actualizada',
           ),
         ),
@@ -264,12 +267,18 @@ class _RestaurantFormViewState extends State<RestaurantFormView> {
             const SizedBox(height: 12),
             DropdownButtonFormField<String>(
               initialValue: _category,
+              isExpanded: true,
+              menuMaxHeight: 360,
               decoration: const InputDecoration(labelText: 'Categoría'),
               items: _categories
                   .map(
                     (category) => DropdownMenuItem(
                       value: category,
-                      child: Text(category),
+                      child: Text(
+                        category,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
                   )
                   .toList(),

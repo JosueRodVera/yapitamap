@@ -52,23 +52,34 @@ service cloud.firestore {
           || (request.resource.data.latitude is number
             && request.resource.data.longitude is number));
 
-      allow update: if signedIn() && (
-        (
-          resource.data.createdBy == request.auth.uid
-          && resource.data.status != 'approved'
-          && request.resource.data.createdBy == resource.data.createdBy
-          && request.resource.data.status == 'pending'
-          && request.resource.data.reviewedBy == null
-          && request.resource.data.reviewedAt == null
+      allow update: if (
+        signedIn()
+        && resource.data.createdBy == request.auth.uid
+        && resource.data.status in ['pending', 'rejected']
+        && request.resource.data.createdBy == resource.data.createdBy
+        && request.resource.data.status == 'pending'
+        && request.resource.data.reviewedBy == null
+        && request.resource.data.reviewedAt == null
+      ) || (
+        isAdmin()
+        && resource.data.status == 'pending'
+        && request.resource.data.status in ['approved', 'rejected']
+        && request.resource.data.reviewedBy == request.auth.uid
+        && request.resource.data.reviewedAt == request.time
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly([
+            'status',
+            'reviewedBy',
+            'reviewedAt',
+            'rejectionReason'
+          ])
+        && (
+          (request.resource.data.status == 'approved'
+            && request.resource.data.rejectionReason == '')
+          || (request.resource.data.status == 'rejected'
+            && request.resource.data.rejectionReason is string
+            && request.resource.data.rejectionReason.size() > 0)
         )
-        || (isAdmin()
-          && request.resource.data.createdBy == resource.data.createdBy
-          && request.resource.data.name == resource.data.name
-          && request.resource.data.description == resource.data.description
-          && request.resource.data.category == resource.data.category
-          && request.resource.data.address == resource.data.address
-          && request.resource.data.location == resource.data.location
-          && request.resource.data.status in ['approved', 'rejected'])
       );
 
       allow delete: if signedIn()
@@ -76,21 +87,57 @@ service cloud.firestore {
     }
 
     match /favorites/{favoriteId} {
-      allow read, delete: if signedIn()
+      allow list: if signedIn()
+        && resource.data.userId == request.auth.uid;
+      allow get, delete: if signedIn()
         && resource.data.userId == request.auth.uid;
       allow create: if signedIn()
         && request.resource.data.userId == request.auth.uid
+        && request.resource.data.restaurantId is string
+        && request.resource.data.keys().hasOnly([
+          'userId',
+          'restaurantId',
+          'createdAt'
+        ])
         && exists(/databases/$(database)/documents/restaurants/$(request.resource.data.restaurantId));
-      allow update: if false;
+      allow update: if signedIn()
+        && resource.data.userId == request.auth.uid
+        && request.resource.data.userId == resource.data.userId
+        && request.resource.data.restaurantId == resource.data.restaurantId
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['createdAt']);
     }
 
     match /restaurants/{restaurantId}/ratings/{uid} {
-      allow read: if signedIn();
-      allow create, update: if signedIn()
+      allow read: if signedIn() && (
+        get(/databases/$(database)/documents/restaurants/$(restaurantId)).data.status == 'approved'
+        || get(/databases/$(database)/documents/restaurants/$(restaurantId)).data.createdBy == request.auth.uid
+        || isAdmin()
+      );
+      allow create: if signedIn()
         && request.auth.uid == uid
+        && get(/databases/$(database)/documents/restaurants/$(restaurantId)).data.status == 'approved'
+        && request.resource.data.keys().hasOnly(['rating', 'createdAt', 'updatedAt'])
+        && request.resource.data.keys().hasAll(['rating', 'createdAt', 'updatedAt'])
         && request.resource.data.rating is int
         && request.resource.data.rating >= 1
-        && request.resource.data.rating <= 5;
+        && request.resource.data.rating <= 5
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+      allow update: if signedIn()
+        && request.auth.uid == uid
+        && get(/databases/$(database)/documents/restaurants/$(restaurantId)).data.status == 'approved'
+        && request.resource.data.rating is int
+        && request.resource.data.rating >= 1
+        && request.resource.data.rating <= 5
+        && (
+          (!resource.data.keys().hasAny(['createdAt'])
+            && !request.resource.data.keys().hasAny(['createdAt']))
+          || request.resource.data.createdAt == resource.data.createdAt
+        )
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['rating', 'updatedAt']);
       allow delete: if signedIn() && request.auth.uid == uid;
     }
 
@@ -101,7 +148,10 @@ service cloud.firestore {
         && request.resource.data.requesterUid == request.auth.uid
         && request.resource.data.restaurantId is string
         && request.resource.data.restaurantName is string
-        && request.resource.data.read == false;
+        && request.resource.data.read == false
+        && exists(/databases/$(database)/documents/restaurants/$(request.resource.data.restaurantId))
+        && get(/databases/$(database)/documents/restaurants/$(request.resource.data.restaurantId)).data.createdBy == request.auth.uid
+        && get(/databases/$(database)/documents/restaurants/$(request.resource.data.restaurantId)).data.status == 'pending';
       allow update: if isAdmin()
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read']);
       allow delete: if false;

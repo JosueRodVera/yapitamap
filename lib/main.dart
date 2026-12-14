@@ -52,7 +52,10 @@ class YapaMapApp extends StatelessWidget {
       providers: [
         ChangeNotifierProvider(create: (_) => AuthViewModel(authRepository)),
         ChangeNotifierProvider(
-          create: (_) => RestaurantViewModel(restaurantRepository),
+          create: (context) => RestaurantViewModel(
+            restaurantRepository,
+            context.read<AuthViewModel>(),
+          ),
         ),
         ChangeNotifierProvider(create: (_) => ThemeViewModel()),
       ],

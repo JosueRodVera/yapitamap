@@ -78,3 +78,7 @@ doc/api/
 /android/local.properties
 *.jks
 *.keystore
+
+# Firebase rules test tooling
+node_modules/
+.firebase/

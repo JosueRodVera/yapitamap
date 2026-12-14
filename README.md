@@ -36,10 +36,24 @@ El proyecto usa MVVM:
 3. Crea una base Cloud Firestore.
 4. El identificador objetivo para Android es `com.yapamap.yapamap`. La configuración local actual aún usa `com.yapitamap.yapitamap`; registra la app objetivo en Firebase y descarga una configuración compatible antes de cambiar el identificador local o publicar.
 5. Descarga `google-services.json` y colócalo en `android/app/google-services.json`.
-6. Revisa las reglas en `firestore.rules`; estas permiten lectura a usuarios autenticados y limitan cambios de establecimientos a su creador. No uses reglas públicas. Para desplegarlas, valida primero el proyecto y luego ejecuta `firebase deploy --only firestore:rules`.
+6. Revisa `firestore.rules`: los usuarios autenticados pueden leer establecimientos aprobados y los propios; un administrador puede consultar todos y revisar cualquier solicitud pendiente. No uses reglas públicas. Para publicar las reglas, confirma el proyecto y ejecuta `firebase deploy --only firestore:rules --project yapitamap`.
 7. Reinicia la aplicación.
 
 La colección `restaurants` usa: `name`, `description`, `category`, `address`, `latitude`, `longitude`, `imageUrl`, `createdBy` y `createdAt`.
+
+## Roles y aprobación administrativa
+
+El rol se almacena en `users/{uid}.role`. Las reglas solo permiten crear perfiles con el rol `user` y bloquean cambios del rol desde el cliente. Un operador autorizado debe asignar `admin` desde Firebase Console o Admin SDK. Las reglas permiten que ese administrador apruebe o rechace solicitudes de cualquier propietario, pero solo modificando los campos de revisión.
+
+Las pruebas de reglas usan el proyecto de demostración `demo-yapitamap` en el emulador; no escriben en Firestore remoto. Requieren Node.js, npm, Firebase CLI 15.39.0 y JDK 25 o posterior:
+
+```powershell
+npm install --global firebase-tools@15.39.0
+npm install
+npm run test:firestore-rules
+```
+
+La creación de un establecimiento y la notificación administrativa son escrituras separadas. Un fallo al crear una notificación se informa aparte y no invalida un establecimiento que ya se guardó.
 
 ## Cloudinary
 

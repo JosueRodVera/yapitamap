@@ -52,7 +52,6 @@ class RestaurantRepository {
       'reviewedBy': adminUid,
       'reviewedAt': FieldValue.serverTimestamp(),
       'rejectionReason': '',
-      'updatedAt': FieldValue.serverTimestamp(),
     });
   }
 
@@ -66,7 +65,6 @@ class RestaurantRepository {
       'reviewedBy': adminUid,
       'reviewedAt': FieldValue.serverTimestamp(),
       'rejectionReason': reason.trim(),
-      'updatedAt': FieldValue.serverTimestamp(),
     });
   }
 
@@ -120,9 +118,10 @@ class RestaurantRepository {
   }) {
     return _db
         .collection('favorites')
-        .doc('${uid}_$restaurantId')
+        .where('userId', isEqualTo: uid)
+        .where('restaurantId', isEqualTo: restaurantId)
         .snapshots()
-        .map((snapshot) => snapshot.exists);
+        .map((snapshot) => snapshot.docs.isNotEmpty);
   }
 
   Stream<List<String>> watchFavoriteIds(String uid) {
@@ -195,11 +194,18 @@ class RestaurantRepository {
     if (rating < 1 || rating > 5) {
       throw ArgumentError.value(rating, 'rating', 'Debe estar entre 1 y 5');
     }
-    await _restaurants.doc(restaurantId).collection('ratings').doc(uid).set({
-      'rating': rating,
-      'updatedAt': FieldValue.serverTimestamp(),
-      'createdAt': FieldValue.serverTimestamp(),
-    }, SetOptions(merge: true));
+    final reference = _restaurants
+        .doc(restaurantId)
+        .collection('ratings')
+        .doc(uid);
+    await _db.runTransaction((transaction) async {
+      final existing = await transaction.get(reference);
+      transaction.set(reference, {
+        'rating': rating,
+        'updatedAt': FieldValue.serverTimestamp(),
+        if (!existing.exists) 'createdAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
+    });
   }
 
   Future<void> createNewRequestNotification({

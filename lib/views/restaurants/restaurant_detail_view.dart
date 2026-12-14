@@ -38,11 +38,23 @@ class _RestaurantDetailViewState extends State<RestaurantDetailView> {
                   tooltip: favorite
                       ? 'Quitar de favoritos'
                       : 'Agregar a favoritos',
-                  onPressed: () => viewModel.setFavorite(
-                    uid: auth.user!.uid,
-                    restaurantId: widget.restaurantId,
-                    favorite: !favorite,
-                  ),
+                  onPressed: () async {
+                    final updated = await viewModel.setFavorite(
+                      uid: auth.user!.uid,
+                      restaurantId: widget.restaurantId,
+                      favorite: !favorite,
+                    );
+                    if (!updated && context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            viewModel.accountError ??
+                                'No fue posible actualizar el favorito.',
+                          ),
+                        ),
+                      );
+                    }
+                  },
                   icon: Icon(
                     favorite ? Icons.favorite : Icons.favorite_border,
                     color: favorite ? const Color(0xFFD32F2F) : null,
@@ -200,13 +212,25 @@ class _RestaurantDetailViewState extends State<RestaurantDetailView> {
                                     return IconButton(
                                       tooltip: '$value estrellas',
                                       onPressed: () async {
-                                        await viewModel.setRating(
+                                        final messenger = ScaffoldMessenger.of(
+                                          context,
+                                        );
+                                        final saved = await viewModel.setRating(
                                           uid: auth.user!.uid,
                                           restaurantId: widget.restaurantId,
                                           rating: value,
                                         );
-                                        if (mounted) {
+                                        if (!mounted) return;
+                                        if (saved) {
                                           setState(() => _myRating = value);
+                                        } else {
+                                          messenger.showSnackBar(
+                                            SnackBar(
+                                              content: Text(
+                                                viewModel.accountError ?? 'No fue posible guardar la puntuación.',
+                                              ),
+                                            ),
+                                          );
                                         }
                                       },
                                       icon: Icon(
